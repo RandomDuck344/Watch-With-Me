@@ -1,0 +1,40 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        "state": {
+          ".write": "auth != null",
+          ".validate": "newData.hasChildren(['videoId','playing','position','updatedAt'])",
+          "videoId": { ".validate": "newData.isString() && newData.val().length === 11" },
+          "title": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "playing": { ".validate": "newData.isBoolean()" },
+          "position": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 5000" },
+          "holds": { "$id": { ".validate": "newData.isBoolean()" } },
+          "$other": { ".validate": false }
+        },
+        "members": {
+          "$id": {
+            ".write": "auth != null && (data.exists() ? data.child('uid').val() === auth.uid : newData.child('uid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['uid','name'])",
+            "uid": { ".validate": "newData.val() === auth.uid" },
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24" },
+            "$other": { ".validate": false }
+          }
+        },
+        "chat": {
+          "$msg": {
+            ".write": "auth != null && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['uid','name','text','at'])",
+            "uid": { ".validate": "newData.val() === auth.uid" },
+            "name": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}

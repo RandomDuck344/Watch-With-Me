@@ -1,0 +1,135 @@
+// Keeps the local YouTube player glued to the room's timeline.
+import { positionAt, isRunning } from "./timeline.js";
+
+const TICK = 250;
+const DRIFT_PLAYING = 0.6;   // seconds off before we jump
+const DRIFT_PAUSED = 0.15;
+const SEEK_COOLDOWN = 2500;  // let a jump finish before judging it
+const HOLD_AFTER = 500;      // buffering this long makes the room wait
+const HOLD_MAX = 20000;      // never make the room wait longer than this
+const HOLD_RETRY = 30000;    // after giving up, don't hold again for this long
+
+export class Syncer {
+  constructor({ player, now, acquireHold, releaseHold, memberId, onStatus, onBlocked }) {
+    Object.assign(this, { player, now, acquireHold, releaseHold, memberId, onStatus, onBlocked });
+    this.state = null;
+    this.videoId = null;
+    this.connected = true;
+    this.timer = setInterval(() => this.tick(), TICK);
+    this.reset();
+  }
+
+  reset() {
+    this.ready = false;       // has this viewer played once since joining?
+    this.stallSince = 0;
+    this.holdSince = 0;
+    this.noHoldUntil = 0;
+    this.lastSeek = 0;
+    this.lead = 0;            // learned delay between asking to seek and playing
+    this.measure = false;
+    this.blocked = false;
+    this.idleSince = 0;
+    this.seen = false;
+  }
+
+  setState(state) {
+    const old = this.state;
+    this.state = state;
+    const wasHere = this.seen;   // were we already in the room before this update?
+    this.seen = true;
+    if (!state?.videoId) return;
+    if (state.videoId !== this.videoId) {
+      this.videoId = state.videoId;
+      this.stallSince = this.holdSince = this.noHoldUntil = this.idleSince = 0;
+      this.blocked = false;
+      if (wasHere) this.ready = true;   // we load together, so the room can wait for us
+      this.lastSeek = this.now();
+      this.player.loadVideoById(state.videoId, positionAt(state, this.now()));
+    } else if (old && (old.position !== state.position || old.playing !== state.playing)) {
+      this.lastSeek = 0;      // someone pressed something: react immediately
+    }
+    this.tick();
+  }
+
+  seek(to, now) {
+    this.player.seekTo(to, true);
+    this.lastSeek = now;
+  }
+
+  tick() {
+    const s = this.state, p = this.player;
+    if (!s?.videoId) return;
+    const now = this.now();
+
+    // Offline means we would miss other people's pauses, so stop.
+    if (!this.connected) {
+      p.pauseVideo();
+      return this.onStatus("Reconnecting…");
+    }
+
+    const ps = p.getPlayerState();            // -1 new, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+    const duration = p.getDuration() || 0;
+    const target = positionAt(s, now);
+    const mine = Boolean(s.holds?.[this.memberId]);
+    const others = Object.keys(s.holds || {}).filter((id) => id !== this.memberId).length;
+
+    if (ps === 1) { this.ready = true; this.blocked = false; }
+
+    // Ask the room to wait while we load, and tell it when we're done.
+    const stalled = s.playing && this.ready && !this.blocked && (ps === 3 || ps === -1);
+    if (stalled) this.stallSince ||= now; else this.stallSince = 0;
+
+    if (mine) {
+      this.holdSince ||= now;
+      const gaveUp = now - this.holdSince > HOLD_MAX;
+      if (ps === 1 || !s.playing || this.blocked || gaveUp) {
+        if (gaveUp) this.noHoldUntil = now + HOLD_RETRY;
+        this.releaseHold();
+      } else if (ps !== 3) {
+        p.playVideo();        // keep loading; we release as soon as it plays
+      }
+      return this.onStatus("Loading your video, others are waiting…");
+    }
+    this.holdSince = 0;
+
+    if (stalled && now - this.stallSince > HOLD_AFTER && now > this.noHoldUntil) {
+      this.acquireHold();
+      return;
+    }
+
+    if (duration && target >= duration - 0.3) return this.onStatus("Video finished");
+
+    const drift = p.getCurrentTime() - target;
+
+    if (!isRunning(s)) {
+      if (ps === 1 || ps === 3) p.pauseVideo();
+      // A brand new player has to start once before it can seek reliably.
+      if (ps === -1 || ps === 5) {
+        if (!this.ready && now - this.lastSeek > SEEK_COOLDOWN) { p.playVideo(); this.lastSeek = now; }
+      } else if (Math.abs(drift) > DRIFT_PAUSED && now - this.lastSeek > 500) {
+        this.seek(target, now);
+      }
+      return this.onStatus(others ? "Waiting for someone to finish loading…" : "Paused for everyone");
+    }
+
+    if (ps !== 1 && ps !== 3) p.playVideo();
+
+    // Some browsers refuse to start a video without a tap, and don't say so.
+    if (ps === -1 || ps === 5 || ps === 2) {
+      this.idleSince ||= now;
+      if (now - this.idleSince > 3000) { this.blocked = true; this.onBlocked(); }
+    } else this.idleSince = 0;
+
+    if (ps === 1 && now - this.lastSeek > SEEK_COOLDOWN) {
+      if (this.measure) {     // how late did the last jump land? aim further next time
+        this.lead = Math.min(2, Math.max(0, this.lead - drift * 0.7));
+        this.measure = false;
+      }
+      if (Math.abs(drift) > DRIFT_PLAYING) {
+        this.seek(target + this.lead, now);
+        this.measure = true;
+      }
+    }
+    this.onStatus(Math.abs(drift) > DRIFT_PLAYING ? "Catching up…" : "In sync");
+  }
+}

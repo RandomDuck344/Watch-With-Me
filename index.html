@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Watch Together</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <section id="lobby" class="lobby">
+    <div class="card">
+      <h1>Watch Together</h1>
+      <p>Pick a name, then start a room or join a friend's.</p>
+      <form id="joinForm">
+        <label>Your name <input id="nameInput" maxlength="24" autocomplete="nickname" required></label>
+        <label>Room code <input id="roomInput" maxlength="24" placeholder="Leave empty for a new room" autocomplete="off"></label>
+        <button id="joinBtn" class="primary">Enter room</button>
+      </form>
+      <p id="lobbyError" class="error" role="alert"></p>
+    </div>
+  </section>
+
+  <section id="room" class="room" hidden>
+    <header>
+      <strong>Watch Together</strong>
+      <form id="searchForm">
+        <input id="searchInput" type="search" placeholder="Search YouTube or paste a link" autocomplete="off">
+        <button>Search</button>
+      </form>
+      <button id="copyBtn" type="button">Copy invite link</button>
+      <div id="results" class="results" hidden></div>
+    </header>
+
+    <main id="stage">
+      <div class="watch">
+        <div class="screen">
+          <div id="player"></div>
+          <p id="empty">Search for a video to get started.</p>
+        </div>
+        <div class="controls">
+          <button id="playBtn" class="primary" disabled>Play</button>
+          <button id="backBtn" disabled title="Back 10 seconds for everyone">-10s</button>
+          <button id="fwdBtn" disabled title="Forward 10 seconds for everyone">+10s</button>
+          <span id="time">0:00 / 0:00</span>
+          <input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Seek" disabled>
+          <button id="muteBtn">Mute</button>
+          <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume">
+          <button id="adBtn" title="Lets you click inside the YouTube player, for example to skip an ad">Unlock video</button>
+          <button id="chatBtn">Hide chat</button>
+          <button id="fullBtn">Full screen</button>
+        </div>
+        <div class="statusbar">
+          <span id="status" role="status"></span>
+          <button id="startBtn" class="primary" hidden>Tap to start video</button>
+        </div>
+      </div>
+      <aside class="chat">
+        <div id="members"></div>
+        <ol id="messages" aria-live="polite"></ol>
+        <form id="chatForm">
+          <input id="chatInput" maxlength="500" placeholder="Send a message" autocomplete="off">
+          <button>Send</button>
+        </form>
+      </aside>
+    </main>
+  </section>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

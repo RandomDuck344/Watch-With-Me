@@ -1,0 +1,70 @@
+:root { --bg:#0e0e12; --panel:#18181f; --line:#2c2c37; --text:#eee; --dim:#9a9aab; --accent:#8b5cf6; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, sans-serif; }
+button, input { font:inherit; color:inherit; }
+button { background:var(--line); border:0; border-radius:6px; padding:7px 12px; cursor:pointer; white-space:nowrap; }
+button:disabled { opacity:.4; cursor:default; }
+button.primary { background:var(--accent); color:#fff; }
+input:not([type=range]) { background:#101016; border:1px solid var(--line); border-radius:6px; padding:7px 10px; min-width:0; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+.lobby { min-height:100%; display:grid; place-items:center; padding:16px; }
+.card { background:var(--panel); padding:28px; border-radius:14px; width:min(380px,100%); }
+.card h1 { margin:0 0 4px; }
+.card form, .card label { display:flex; flex-direction:column; gap:6px; }
+.card form { gap:14px; }
+.error { color:#ff8a8a; }
+
+.room { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+header { position:relative; display:flex; gap:12px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
+#searchForm { display:flex; gap:6px; flex:1; max-width:640px; margin:0 auto; }
+#searchInput { flex:1; }
+.results { position:absolute; z-index:5; top:100%; left:50%; translate:-50% 0; width:min(680px,100%); max-height:70vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:0 0 10px 10px; padding:6px; }
+.results button { display:flex; gap:10px; width:100%; text-align:left; background:none; white-space:normal; padding:6px; }
+.results button:hover { background:var(--line); }
+.results img { width:120px; aspect-ratio:16/9; object-fit:cover; border-radius:4px; }
+.results small { display:block; color:var(--dim); }
+.results p { margin:8px; color:var(--dim); }
+
+#stage { flex:1; min-height:0; display:flex; background:#000; }
+.watch { flex:1; min-width:0; display:flex; flex-direction:column; }
+.screen { position:relative; flex:1; min-height:200px; }
+.screen iframe { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; }
+.screen.unlocked iframe { pointer-events:auto; }
+#empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--dim); margin:0; text-align:center; padding:16px; }
+.controls, .statusbar { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--panel); flex-wrap:wrap; }
+.statusbar { padding-top:0; color:var(--dim); font-size:13px; min-height:28px; }
+#time { font-variant-numeric:tabular-nums; }
+#seek { order:-1; flex-basis:100%; margin:0; accent-color:var(--accent); }
+#volume { width:90px; accent-color:var(--accent); }
+
+.chat { width:320px; display:flex; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); min-height:0; }
+.no-chat .chat { display:none; }
+#members { padding:8px 12px; border-bottom:1px solid var(--line); color:var(--dim); font-size:13px; max-height:64px; overflow:auto; }
+#messages { flex:1; min-height:0; overflow-y:auto; list-style:none; margin:0; padding:8px 12px; overflow-wrap:anywhere; }
+#messages li { margin-bottom:6px; }
+#messages b { margin-right:6px; }
+#chatForm { display:flex; gap:6px; padding:8px; }
+#chatInput { flex:1; }
+
+/* Full screen (native, or the "theater" fallback for iPhone) */
+#stage:fullscreen { width:100vw; height:100vh; }
+#stage.theater { position:fixed; inset:0; z-index:20; }
+
+@media (max-width:760px) {
+  header { flex-wrap:wrap; }
+  #searchForm { order:3; flex-basis:100%; }
+  header strong { flex:1; }
+  #stage { flex-direction:column; }
+  .watch { flex:none; }
+  .screen { flex:none; aspect-ratio:16/9; }
+  .chat { width:100%; flex:1; border-left:0; min-height:180px; }
+  #volume { display:none; }
+}
+@media (max-width:900px) and (orientation:landscape) {
+  #stage.theater, #stage:fullscreen { flex-direction:row; }
+  #stage.theater .watch, #stage:fullscreen .watch { flex:1; }
+  #stage.theater .screen, #stage:fullscreen .screen { flex:1; aspect-ratio:auto; min-height:0; }
+  #stage.theater .chat, #stage:fullscreen .chat { width:240px; }
+}
