@@ -46,9 +46,8 @@ export async function search(query) {
   });
   const res = await fetch(url);
   if (!res.ok) {
-    throw new Error(res.status === 403 || res.status === 429
-      ? "Search is unavailable (daily limit reached, or API key not set up). Paste a YouTube link instead."
-      : "Search failed. Paste a YouTube link instead.");
+    const reason = (await res.json().catch(() => null))?.error?.message?.replace(/<[^>]*>/g, "");
+    throw new Error(`Search failed (error ${res.status}): ${reason || "no reason given"} You can still paste a YouTube link.`);
   }
   const items = (await res.json()).items
     .filter((i) => i.snippet.liveBroadcastContent === "none")

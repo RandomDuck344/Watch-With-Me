@@ -17,6 +17,8 @@ const store = {
 
 let room, player, syncer, state = null;
 let dragging = false;
+let online = false;
+const OFFLINE = "Can't reach the database. Check that Realtime Database is created and databaseURL in js/config.js matches it.";
 
 const roomFromHash = () => new URLSearchParams(location.hash.slice(1)).get("room") || "";
 const clean = (code) => code.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24);
@@ -76,7 +78,11 @@ async function enter(code, name) {
       $("members").textContent = `${list.length} watching: ${list.map((m) => m.name).join(", ")}`;
     },
     onMessage: addMessage,
-    onConnection: (up) => { if (syncer) { syncer.connected = up; render(); } },
+    onConnection: (up) => {
+      online = up;
+      if (up && $("status").textContent === OFFLINE) setStatus("Connected.");
+      if (syncer) { syncer.connected = up; render(); }
+    },
     onError: fail,
   });
 
@@ -88,10 +94,12 @@ async function enter(code, name) {
       setStatus(videoError || t);
     },
   });
+  syncer.connected = online;
   syncer.setState(state);
   render();
   setInterval(render, 250);
   setStatus(state?.videoId ? "Syncing…" : "You're in. Invite friends with the link.");
+  setTimeout(() => { if (!online) setStatus(OFFLINE); }, 6000);
 }
 
 function render() {
@@ -179,6 +187,7 @@ $("copyBtn").onclick = async () => {
 function pick(id, title) {
   $("results").hidden = true;
   $("searchInput").value = "";
+  setStatus(online ? "Loading video…" : OFFLINE);
   room.loadVideo(id, title);
 }
 
