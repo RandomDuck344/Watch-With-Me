@@ -12,4 +12,4 @@ export const firebaseConfig = {
   measurementId: "G-MHBVDSSBYX"
 };
 
-export const youtubeApiKey = "PASTE_YOUTUBE_API_KEY";
+export const youtubeApiKey = "AIzaSyDB0k3dnzB_GhIbVqKjOSxXUTp7so7bH28";
