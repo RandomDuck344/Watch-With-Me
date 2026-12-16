@@ -16,6 +16,28 @@ const store = {
 };
 
 let room, player, syncer, state = null;
+// Add ?debug to the address to see what the site is doing.
+let lastWrite = "none yet", lastError = "none";
+const noteError = (e) => { lastError = String(e?.message || e); };
+window.addEventListener("error", (e) => noteError(e.message));
+window.addEventListener("unhandledrejection", (e) => noteError(e.reason));
+if (new URLSearchParams(location.search).has("debug")) {
+  const box = document.body.appendChild(document.createElement("pre"));
+  box.style.cssText = "position:fixed;left:8px;top:8px;z-index:99;margin:0;padding:8px;background:#000d;color:#7f7;font-size:12px;white-space:pre-wrap;max-width:90vw;pointer-events:none";
+  setInterval(() => {
+    box.textContent = [
+      "DEBUG v3",
+      "database connected: " + online,
+      "joined room: " + Boolean(room),
+      "last video save: " + lastWrite,
+      "video in room: " + (state?.videoId || "none"),
+      "player state: " + (player?.getPlayerState?.() ?? "not ready"),
+      "video length: " + (player?.getDuration?.() ?? "unknown"),
+      "status: " + $("status").textContent,
+      "last error: " + lastError,
+    ].join("\n");
+  }, 500);
+}
 let dragging = false;
 let online = false;
 const OFFLINE = "Can't reach the database. Check that Realtime Database is created and databaseURL in js/config.js matches it.";
@@ -52,7 +74,7 @@ $("joinForm").addEventListener("submit", async (e) => {
 });
 
 function setStatus(text) { $("status").textContent = text; }
-const fail = (err) => { console.error(err); setStatus("Connection problem: " + err.message); };
+const fail = (err) => { console.error(err); noteError(err); setStatus("Connection problem: " + err.message); };
 
 async function enter(code, name) {
   $("lobby").hidden = true;
@@ -188,7 +210,10 @@ function pick(id, title) {
   $("results").hidden = true;
   $("searchInput").value = "";
   setStatus(online ? "Loading video…" : OFFLINE);
-  room.loadVideo(id, title);
+  lastWrite = "sending " + id;
+  room.loadVideo(id, title).then((r) => {
+    lastWrite = r?.committed ? "saved " + id : "failed";
+  });
 }
 
 $("searchForm").addEventListener("submit", async (e) => {
