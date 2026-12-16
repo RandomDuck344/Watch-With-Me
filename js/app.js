@@ -26,13 +26,15 @@ if (new URLSearchParams(location.search).has("debug")) {
   box.style.cssText = "position:fixed;left:8px;top:8px;z-index:99;margin:0;padding:8px;background:#000d;color:#7f7;font-size:12px;white-space:pre-wrap;max-width:90vw;pointer-events:none";
   setInterval(() => {
     box.textContent = [
-      "DEBUG v3",
+      "DEBUG v4",
       "database connected: " + online,
       "joined room: " + Boolean(room),
       "last video save: " + lastWrite,
       "video in room: " + (state?.videoId || "none"),
       "player state: " + (player?.getPlayerState?.() ?? "not ready"),
       "video length: " + (player?.getDuration?.() ?? "unknown"),
+      "player time: " + (player?.getCurrentTime?.()?.toFixed(1) ?? "?"),
+      "room time: " + (state && room ? positionAt(state, room.now()).toFixed(1) : "?"),
       "status: " + $("status").textContent,
       "last error: " + lastError,
     ].join("\n");
@@ -111,7 +113,7 @@ async function enter(code, name) {
 
   syncer = new Syncer({
     player, memberId: room.memberId, now: room.now,
-    acquireHold: room.acquireHold, releaseHold: room.releaseHold, onBlocked,
+    acquireHold: room.acquireHold, releaseHold: room.releaseHold, setAd: room.setAd, onBlocked,
     onStatus: (t) => {
       if (player.getPlayerState() === 1) { $("startBtn").hidden = true; videoError = ""; }
       setStatus(videoError || t);

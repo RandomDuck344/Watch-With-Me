@@ -8,10 +8,13 @@ const SEEK_COOLDOWN = 2500;  // let a jump finish before judging it
 const HOLD_AFTER = 500;      // buffering this long makes the room wait
 const HOLD_MAX = 20000;      // never make the room wait longer than this
 const HOLD_RETRY = 30000;    // after giving up, don't hold again for this long
+const AD_DRIFT = 3;          // still this far off after a jump = the player ignored it (likely an ad)
+const AD_PROBE = 2000;       // how often to retry the jump during an ad
+const AD_IGNORE = 60000;     // after someone overrides an automatic ad pause
 
 export class Syncer {
-  constructor({ player, now, acquireHold, releaseHold, memberId, onStatus, onBlocked }) {
-    Object.assign(this, { player, now, acquireHold, releaseHold, memberId, onStatus, onBlocked });
+  constructor({ player, now, acquireHold, releaseHold, memberId, onStatus, onBlocked, setAd }) {
+    Object.assign(this, { player, now, acquireHold, releaseHold, memberId, onStatus, onBlocked, setAd });
     this.state = null;
     this.videoId = null;
     this.connected = true;
@@ -30,6 +33,10 @@ export class Syncer {
     this.blocked = false;
     this.idleSince = 0;
     this.seen = false;
+    this.autoAd = false;      // did we raise the ad pause ourselves?
+    this.adSeen = false;
+    this.probed = 0;
+    this.noAutoUntil = 0;
   }
 
   setState(state) {
@@ -42,6 +49,8 @@ export class Syncer {
       this.videoId = state.videoId;
       this.stallSince = this.holdSince = this.noHoldUntil = this.idleSince = 0;
       this.blocked = false;
+      this.autoAd = this.measure = false;
+      this.noAutoUntil = 0;
       if (wasHere) this.ready = true;   // we load together, so the room can wait for us
       this.lastSeek = this.now();
       this.player.loadVideoById(state.videoId, positionAt(state, this.now()));
@@ -78,6 +87,20 @@ export class Syncer {
     // I'm watching an ad: leave my player alone so the ad can finish.
     if (s.holds?.[`${this.memberId}-ad`]) {
       this.stallSince = this.holdSince = this.idleSince = 0;
+      this.measure = false;
+      if (this.autoAd) {      // keep trying the jump; when it works, the ad is over
+        this.adSeen = true;
+        if (ps === 2) p.playVideo();
+        if (this.probed && now - this.probed >= 1000 && Math.abs(p.getCurrentTime() - target) < 2) {
+          this.setAd(false);
+          this.autoAd = false;
+          this.probed = 0;
+        } else if (!this.probed || now - this.probed >= AD_PROBE) {
+          p.seekTo(target, true);
+          this.probed = now;
+        }
+        return this.onStatus("Ad detected. Everyone is waiting for you.");
+      }
       return this.onStatus("Everyone is waiting for you. Press “Ad done” when your video starts.");
     }
 
@@ -105,6 +128,12 @@ export class Syncer {
 
     if (duration && target >= duration - 0.3) return this.onStatus("Video finished");
 
+    // Our automatic ad pause was removed by someone ("Resume anyway" or "Ad done").
+    if (this.autoAd && this.adSeen) {
+      this.autoAd = false;
+      this.noAutoUntil = now + AD_IGNORE;
+    }
+
     const drift = p.getCurrentTime() - target;
 
     if (!isRunning(s)) {
@@ -128,8 +157,16 @@ export class Syncer {
     } else this.idleSince = 0;
 
     if (ps === 1 && now - this.lastSeek > SEEK_COOLDOWN) {
+      if (this.measure && Math.abs(drift) > AD_DRIFT && now > this.noAutoUntil) {
+        this.measure = false;
+        this.autoAd = true;
+        this.adSeen = false;
+        this.probed = 0;
+        return this.setAd(true);
+      }
       if (this.measure) {     // how late did the last jump land? aim further next time
-        this.lead = Math.min(2, Math.max(0, this.lead - drift * 0.7));
+        // (a huge miss means the jump was ignored, so there is nothing to learn from it)
+        if (Math.abs(drift) <= AD_DRIFT) this.lead = Math.min(2, Math.max(0, this.lead - drift * 0.7));
         this.measure = false;
       }
       if (Math.abs(drift) > DRIFT_PLAYING) {

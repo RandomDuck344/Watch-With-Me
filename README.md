@@ -38,8 +38,9 @@ http://localhost:8000 (add `http://localhost:8000/*` to the key restriction for 
 - A viewer who loses connection is paused until they reconnect.
 
 ## Good to know
-- **Ads:** YouTube may show each person different ads, and the site can't detect or control them.
-  Press **I have an ad** to pause everyone (it also unlocks the video so you can click "Skip"),
+- **Ads:** YouTube may show each person different ads. It doesn't tell the site about them, so the site
+  guesses: if a viewer's player ignores a jump, everyone pauses until it works again. If the guess misses,
+  press **I have an ad** to pause everyone (it also unlocks the video so you can click "Skip"),
   then **Ad done** when your video starts. Anyone can press **Resume anyway** to stop waiting.
 - **Tap to start:** some browsers (especially on phones) require a tap before a video can play.
 - **Search limit:** about 100 new searches per day for the whole site. Pasting a link never counts.
