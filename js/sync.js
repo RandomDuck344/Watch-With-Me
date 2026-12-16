@@ -1,5 +1,5 @@
 // Keeps the local YouTube player glued to the room's timeline.
-import { positionAt, isRunning } from "./timeline.js";
+import { positionAt, isRunning, hasAdHold } from "./timeline.js";
 
 const TICK = 250;
 const DRIFT_PLAYING = 0.6;   // seconds off before we jump
@@ -75,6 +75,12 @@ export class Syncer {
 
     if (ps === 1) { this.ready = true; this.blocked = false; }
 
+    // I'm watching an ad: leave my player alone so the ad can finish.
+    if (s.holds?.[`${this.memberId}-ad`]) {
+      this.stallSince = this.holdSince = this.idleSince = 0;
+      return this.onStatus("Everyone is waiting for you. Press “Ad done” when your video starts.");
+    }
+
     // Ask the room to wait while we load, and tell it when we're done.
     const stalled = s.playing && this.ready && !this.blocked && (ps === 3 || ps === -1);
     if (stalled) this.stallSince ||= now; else this.stallSince = 0;
@@ -109,7 +115,8 @@ export class Syncer {
       } else if (Math.abs(drift) > DRIFT_PAUSED && now - this.lastSeek > 500) {
         this.seek(target, now);
       }
-      return this.onStatus(others ? "Waiting for someone to finish loading…" : "Paused for everyone");
+      return this.onStatus(hasAdHold(s) ? "Waiting for someone's ad to finish…"
+        : others ? "Waiting for someone to finish loading…" : "Paused for everyone");
     }
 
     if (ps !== 1 && ps !== 3) p.playVideo();

@@ -1,7 +1,7 @@
 import { firebaseConfig } from "./config.js";
 import { joinRoom } from "./room.js";
 import { Syncer } from "./sync.js";
-import { positionAt } from "./timeline.js";
+import { positionAt, hasAdHold } from "./timeline.js";
 import { createPlayer, parseVideoId, search } from "./youtube.js";
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +39,7 @@ if (new URLSearchParams(location.search).has("debug")) {
   }, 500);
 }
 let dragging = false;
+let adShown = false;
 let online = false;
 const OFFLINE = "Can't reach the database. Check that Realtime Database is created and databaseURL in js/config.js matches it.";
 
@@ -129,7 +130,11 @@ function render() {
   const usable = has && syncer?.connected;
   $("empty").hidden = has;
   for (const id of ["playBtn", "backBtn", "fwdBtn", "seek"]) $(id).disabled = !usable;
-  $("playBtn").textContent = state?.playing ? "Pause" : "Play";
+  $("playBtn").textContent = !state?.playing ? "Play" : hasAdHold(state) ? "Resume anyway" : "Pause";
+  const myAd = Boolean(state?.holds?.[`${room?.memberId}-ad`]);
+  $("waitBtn").disabled = !usable;
+  $("waitBtn").textContent = myAd ? "Ad done" : "I have an ad";
+  if (myAd !== adShown) { adShown = myAd; setUnlocked(myAd); }   // so "Skip" is clickable
   if (!has || !room) return;
   const duration = player.getDuration() || 0;
   const at = duration ? Math.min(positionAt(state, room.now()), duration) : positionAt(state, room.now());
@@ -148,7 +153,9 @@ function clock(total) {
 function togglePlay() {
   if (!state?.videoId || !syncer?.connected) return;
   const ended = positionAt(state, room.now()) >= (player.getDuration() || Infinity) - 0.3;
-  if (ended) { room.seek(0); room.setPlaying(true); } else room.setPlaying(!state.playing);
+  if (ended) { room.seek(0); room.setPlaying(true); }
+  else if (state.playing && hasAdHold(state)) room.resumeAnyway();
+  else room.setPlaying(!state.playing);
 }
 const jump = (delta) => room.seek(Math.min(positionAt(state, room.now()) + delta, player.getDuration() || Infinity));
 $("playBtn").onclick = togglePlay;
@@ -171,10 +178,12 @@ $("muteBtn").onclick = () => {
   $("muteBtn").textContent = muted ? "Mute" : "Unmute";
 };
 $("startBtn").onclick = () => { syncer.blocked = false; player.playVideo(); $("startBtn").hidden = true; };
-$("adBtn").onclick = () => {
-  const open = document.querySelector(".screen").classList.toggle("unlocked");
+function setUnlocked(open) {
+  document.querySelector(".screen").classList.toggle("unlocked", open);
   $("adBtn").textContent = open ? "Lock video" : "Unlock video";
-};
+}
+$("adBtn").onclick = () => setUnlocked(!document.querySelector(".screen").classList.contains("unlocked"));
+$("waitBtn").onclick = () => room.setAd(!state?.holds?.[`${room.memberId}-ad`]);
 $("chatBtn").onclick = () => {
   const hidden = $("stage").classList.toggle("no-chat");
   $("chatBtn").textContent = hidden ? "Show chat" : "Hide chat";

@@ -29,6 +29,7 @@ export async function joinRoom(roomId, name, { onState, onMembers, onMessage, on
 
   let state = null;
   let holding = false;
+  const adId = `${memberId}-ad`;
   // If we vanish while the room waits for us, the server lifts our hold
   // and restarts the clock from where it was frozen.
   const bail = onDisconnect(stateRef);
@@ -43,7 +44,8 @@ export async function joinRoom(roomId, name, { onState, onMembers, onMessage, on
 
   onValue(stateRef, (snap) => {
     state = snap.val();
-    if (holding && !state?.holds?.[memberId]) { holding = false; bail.cancel(); }
+    if (holding && !state?.holds?.[memberId] && !state?.holds?.[adId]) { holding = false; bail.cancel(); }
+    if (!state?.holds?.[memberId] && state?.holds?.[adId]) holding = true;
     onState(state);
   }, onError);
 
@@ -60,6 +62,13 @@ export async function joinRoom(roomId, name, { onState, onMembers, onMessage, on
 
   const edit = (patch) => mutate((s) => s && change(s, patch(s), now(), serverTimestamp()));
 
+  const guard = () => bail.update({
+    [`holds/${memberId}`]: null, [`holds/${adId}`]: null, updatedAt: serverTimestamp(),
+  });
+  const drop = (test) => edit((s) => ({
+    holds: Object.fromEntries(Object.entries(s.holds || {}).filter(([id]) => !test(id))),
+  }));
+
   return {
     memberId,
     now,
@@ -71,17 +80,25 @@ export async function joinRoom(roomId, name, { onState, onMembers, onMessage, on
     async acquireHold() {
       if (holding) return;
       holding = true;
-      bail.update({ [`holds/${memberId}`]: null, updatedAt: serverTimestamp() });
+      guard();
       await edit((s) => ({ holds: { ...s.holds, [memberId]: true } }));
     },
     releaseHold() {
       if (!state?.holds?.[memberId]) return;
+      drop((id) => id === memberId);
+    },
+    setAd(on) {
+      if (!on) return drop((id) => id === adId);
+      holding = true;
+      guard();
+      // replaces any short "loading" hold of mine with the untimed one
       edit((s) => {
-        const holds = { ...s.holds };
+        const holds = { ...s.holds, [adId]: true };
         delete holds[memberId];
         return { holds };
       });
     },
+    resumeAnyway: () => drop((id) => id.endsWith("-ad")),
     send: (text) => set(push(ref(db, `${base}/chat`)), {
       uid: user.uid, name, text: text.slice(0, 500), at: serverTimestamp(),
     }).catch(onError),

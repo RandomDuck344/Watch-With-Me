@@ -2,6 +2,8 @@
 //   state = { videoId, title, playing, position, updatedAt, holds: {memberId: true} }
 // position = seconds into the video at server time updatedAt.
 
+// A viewer's "I have an ad" hold is stored as "<memberId>-ad" and has no time limit.
+export const hasAdHold = (s) => Object.keys(s?.holds || {}).some((id) => id.endsWith("-ad"));
 export const isHeld = (s) => Object.keys(s.holds || {}).length > 0;
 export const isRunning = (s) => Boolean(s.playing) && !isHeld(s);
 
