@@ -42,6 +42,7 @@ http://localhost:8000 (add `http://localhost:8000/*` to the key restriction for 
   guesses: if a viewer's player ignores a jump, everyone pauses until it works again. If the guess misses,
   press **I have an ad** to pause everyone (it also unlocks the video so you can click "Skip"),
   then **Ad done** when your video starts. Anyone can press **Resume anyway** to stop waiting.
+- **Captions:** each viewer turns them on or off for themselves. Not every video has them.
 - **Tap to start:** some browsers (especially on phones) require a tap before a video can play.
 - **Search limit:** about 100 new searches per day for the whole site. Pasting a link never counts.
 - **Free Firebase limit:** 100 people connected at once.

@@ -2,7 +2,7 @@ import { firebaseConfig } from "./config.js";
 import { joinRoom } from "./room.js";
 import { Syncer } from "./sync.js";
 import { positionAt, hasAdHold } from "./timeline.js";
-import { createPlayer, parseVideoId, search } from "./youtube.js";
+import { createPlayer, parseVideoId, search, setCaptions } from "./youtube.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -42,6 +42,8 @@ if (new URLSearchParams(location.search).has("debug")) {
 }
 let dragging = false;
 let adShown = false;
+let captionsOn = false;
+let captionedVideo = "";   // the video we last applied the caption choice to
 let online = false;
 const OFFLINE = "Can't reach the database. Check that Realtime Database is created and databaseURL in js/config.js matches it.";
 
@@ -86,8 +88,12 @@ async function enter(code, name) {
 
   const onBlocked = () => { if (syncer) syncer.blocked = true; $("startBtn").hidden = false; };
   let videoError = "";
+  captionsOn = store.get("captions") === "on";
+  showCaptionLabel();
   player = await createPlayer("player", {
     onBlocked,
+    // the list of caption languages can arrive late, so apply the choice again
+    onCaptionsReady: () => { if (player) setCaptions(player, captionsOn); },
     onError: (errorCode) => {
       if (syncer) syncer.blocked = true;   // don't make the room wait for a broken video
       videoError = [101, 150].includes(errorCode)
@@ -129,6 +135,11 @@ async function enter(code, name) {
 
 function render() {
   const has = Boolean(state?.videoId);
+  // Every new video starts with YouTube's own defaults, so re-apply once it plays.
+  if (has && state.videoId !== captionedVideo && player?.getPlayerState?.() === 1) {
+    captionedVideo = state.videoId;
+    setCaptions(player, captionsOn);
+  }
   const usable = has && syncer?.connected;
   $("empty").hidden = has;
   for (const id of ["playBtn", "backBtn", "fwdBtn", "seek"]) $(id).disabled = !usable;
@@ -180,6 +191,16 @@ $("muteBtn").onclick = () => {
   $("muteBtn").textContent = muted ? "Mute" : "Unmute";
 };
 $("startBtn").onclick = () => { syncer.blocked = false; player.playVideo(); $("startBtn").hidden = true; };
+function showCaptionLabel() {
+  $("ccBtn").textContent = captionsOn ? "Captions: on" : "Captions: off";
+  $("ccBtn").setAttribute("aria-pressed", String(captionsOn));
+}
+$("ccBtn").onclick = () => {
+  captionsOn = !captionsOn;
+  store.set("captions", captionsOn ? "on" : "off");
+  showCaptionLabel();
+  if (player) setCaptions(player, captionsOn);
+};
 function setUnlocked(open) {
   document.querySelector(".screen").classList.toggle("unlocked", open);
   $("adBtn").textContent = open ? "Lock video" : "Unlock video";

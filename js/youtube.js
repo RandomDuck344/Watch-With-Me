@@ -1,6 +1,6 @@
 import { youtubeApiKey } from "./config.js";
 
-export function createPlayer(elementId, { onBlocked, onError }) {
+export function createPlayer(elementId, { onBlocked, onError, onCaptionsReady }) {
   return new Promise((resolve, reject) => {
     const make = () => {
       const player = new window.YT.Player(elementId, {
@@ -9,6 +9,7 @@ export function createPlayer(elementId, { onBlocked, onError }) {
         playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, fs: 0, origin: location.origin },
         events: {
           onReady: () => resolve(player),
+          onApiChange: () => onCaptionsReady?.(),
           onAutoplayBlocked: onBlocked,
           onError: (e) => onError(e.data),
         },
@@ -21,6 +22,21 @@ export function createPlayer(elementId, { onBlocked, onError }) {
     script.onerror = () => reject(new Error("Could not load YouTube. Check ad or script blockers."));
     document.head.append(script);
   });
+}
+
+// Captions belong to this viewer's player only. YouTube doesn't document the
+// "captions" module, so every call is guarded in case it changes.
+export function setCaptions(player, on) {
+  try {
+    if (!on) return player.unloadModule("captions");
+    player.loadModule("captions");
+    const tracks = player.getOption("captions", "tracklist") || [];
+    const mine = navigator.language.slice(0, 2);
+    const track = tracks.find((t) => t.languageCode?.startsWith(mine)) || tracks[0];
+    if (track) player.setOption("captions", "track", { languageCode: track.languageCode });
+  } catch (err) {
+    console.warn("Captions unavailable", err);
+  }
 }
 
 export function parseVideoId(text) {
